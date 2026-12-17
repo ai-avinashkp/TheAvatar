@@ -1,0 +1,14 @@
+node_modules/
+assets/
+private/
+*.log
+/*.png
+/*.jpg
+/*.jpeg
+/*.zip
+.env
+.env.*
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

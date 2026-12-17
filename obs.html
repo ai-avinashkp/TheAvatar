@@ -1,0 +1,27 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Orbit output</title>
+<link rel="stylesheet" href="/style.css">
+<body class="obs-output">
+<canvas width="1280" height="720"></canvas>
+<script>
+const ctx=document.querySelector('canvas').getContext('2d')
+const clear=()=>ctx.clearRect(0,0,1280,720)
+async function receive(){
+  try{
+    const response=await fetch('/frame')
+    if(response.status===204)clear()
+    else{
+      if(!response.ok)throw Error()
+      const frame=await createImageBitmap(await response.blob())
+      ctx.drawImage(frame,0,0)
+      frame.close()
+    }
+    receive()
+  }catch{
+    clear()
+    setTimeout(receive,1000)
+  }
+}
+receive()
+</script>

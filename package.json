@@ -1,0 +1,23 @@
+{
+  "name": "theavatar",
+  "version": "1.0.0",
+  "description": "Three webcam-controlled 3D avatars for personal, noncommercial streaming and video recording, with face and body tracking and OBS support.",
+  "scripts": {
+    "test": "node motion.test.mjs && node test.mjs",
+    "start": "node server.mjs",
+    "models": "node download.mjs"
+  },
+  "keywords": [],
+  "author": "Avinash Kumar Prajapati",
+  "license": "CC-BY-NC-ND-4.0",
+  "type": "module",
+  "dependencies": {
+    "@mediapipe/tasks-vision": "1.4.0",
+    "@pixiv/three-vrm": "3.6.1",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.0"
+  },
+  "private": true
+}

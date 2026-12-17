@@ -1,0 +1,46 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Orbit • Avatar Studio</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/","vrm":"/node_modules/@pixiv/three-vrm/lib/three-vrm.module.min.js"}}</script>
+<body>
+<header><b><i>◉</i> Orbit</b> <span>AVATAR STUDIO</span><small>● &nbsp; On device</small></header>
+<main><section><canvas></canvas><strong id="status">Preview</strong>
+<div id="coach" hidden><div id="cue"></div><progress id="progress" max="4" value="0"></progress></div>
+<footer><span id="stats">Camera off</span><button id="clean">Clean output &nbsp; F</button></footer></section>
+<aside>
+<div class="row" id="robots" role="group" aria-label="Robot avatar"><button id="orbit">Orbit</button><button id="miso">Miso</button><button id="pip">Pip</button></div>
+<details id="editor">
+<summary>Customize avatar</summary>
+<label class="check"><input id="bodyMode" type="checkbox"> Full body with tracking</label>
+<div id="palettes"></div>
+<button id="resetLook">Reset appearance</button>
+</details>
+<h2>Motion capture</h2>
+<label>Video input<select id="source"><option value="">Default camera</option></select></label>
+<button id="start">Start camera</button>
+<button id="output">Send avatar to OBS</button>
+<p id="outputStatus" role="status" hidden></p>
+<div class="row"><label>Tracking<select id="rate"><option value="15">Balanced</option><option value="10">Eco</option><option value="30">Full rate</option><option value="0">Face only</option></select></label>
+<label>Inference<select id="gpu"><option value="1">GPU</option><option value="0" selected>CPU</option></select></label></div>
+<div class="row"><button id="center" disabled>Set neutral</button><button id="smile" disabled>Set smile</button></div>
+<div class="row"><button id="speech" disabled>Quick · 4 s</button><button id="detail" disabled>Detailed · 23 s</button></div>
+<div class="row"><button id="saveFit" disabled>Save fit</button><button id="forgetFit" disabled>Forget fit</button></div>
+<p>Save fit keeps facial measurements and speech settings in this browser.</p>
+<label class="check" id="emphasisControl"><input type="checkbox" id="emphasis" checked> Emphasize small movements</label>
+<label>Quiet speech boost <output id="boostValue">75%</output><input id="boost" type="range" min="0" max="150" value="75" step="5"></label>
+<label>Opening <output id="gainValue">100%</output><input id="gain" type="range" min="70" max="160" value="100" step="5"></label>
+<label class="check" id="tissueControl"><input type="checkbox" id="tissue" checked> Mouth assist</label>
+<p id="note" role="status">Set neutral with your mouth closed. Choose Detailed for U, O, E, A, I, B and quiet speech.</p>
+<hr><h2>Appearance</h2>
+<div class="row"><button id="snap" disabled>Take photo</button><button id="upload">Use photo</button></div>
+<input hidden type="file" accept="image/jpeg,image/png,image/webp" id="photo">
+<p>Photo controls switch to a textured face. New captures stay in this tab.</p>
+<button id="import">Load VRM</button>
+<input hidden type="file" accept=".vrm" id="file">
+<div class="row"><label>Framing<select id="view"><option>Portrait</option><option>Upper body</option><option>Full body</option></select></label>
+<label>Backdrop<select id="bg"><option>Studio</option><option>Green</option><option>Slate</option></select></label></div>
+<label class="check"><input type="checkbox" id="mirror" checked> Mirror movement</label>
+</aside></main><video muted playsinline hidden></video>
+<script type="module" src="app.js"></script></body></html>
