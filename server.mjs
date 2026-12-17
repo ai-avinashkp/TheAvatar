@@ -2,6 +2,8 @@ import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
 import {extname} from 'node:path'
 import {spawn} from 'node:child_process'
+import {existsSync} from 'node:fs'
+import {join} from 'node:path'
 const mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.wasm':'application/wasm','.jpg':'image/jpeg','.png':'image/png'}
 const port=Number(process.env.PORT || 5173)
 const host='127.0.0.1:'+port
@@ -33,9 +35,19 @@ async function relay(req,res){
   res.end(String(count))
 }
 function openOrbit(){
-  const url='http://'+host
+  const url='http://'+host+(process.argv.includes('--obs')?'/?obs=1':'')
   console.log(url)
   if(process.platform==='win32' && process.argv.includes('--open')){
+    if(process.argv.includes('--obs')){
+      const chrome=[process.env.ProgramFiles,process.env.LOCALAPPDATA,process.env['ProgramFiles(x86)']]
+        .filter(Boolean).map(dir=>join(dir,'Google','Chrome','Application','chrome.exe')).find(existsSync)
+      if(chrome){
+        const window=spawn(chrome,['--app='+url],{detached:true,stdio:'ignore'})
+        window.on('error',()=>console.log('Open '+url+' in Chrome or Edge.'))
+        window.unref()
+        return
+      }
+    }
     spawn('explorer.exe',[url],{windowsHide:true}).on('error',()=>console.log('Open '+url+' in Chrome or Edge.'))
   }
 }
@@ -54,7 +66,7 @@ createServer(async(req,res)=>{
   }catch{res.writeHead(404).end()}
 }).on('error',async error=>{
   if(error.code==='EADDRINUSE'&&process.argv.includes('--open')){
-    const response=await fetch('http://'+host,{redirect:'error'})
+    const response=await fetch('http://'+host,{redirect:'error',signal:AbortSignal.timeout(3000)})
     if((await response.text()).includes('<title>Orbit • Avatar Studio</title>'))return openOrbit()
   }
   throw error

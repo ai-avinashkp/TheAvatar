@@ -1,9 +1,13 @@
 @echo off
+setlocal
 cd /d "%~dp0"
+if errorlevel 1 goto failed
+if not exist "%ProgramFiles%\obs-studio\bin\64bit\obs64.exe" goto failed
 node setup-obs.mjs
 if errorlevel 1 goto failed
+set "ORBIT_OBS=1"
 start "Orbit Studio" "%~dp0Start Orbit.cmd"
-node --input-type=module -e "for(let n=0;n<90;n++){try{if((await fetch('http://127.0.0.1:5173/obs.html')).ok)process.exit(0)}catch{}await new Promise(r=>setTimeout(r,1000))}process.exit(1)"
+node setup-obs.mjs --wait
 if errorlevel 1 goto failed
 tasklist /fi "IMAGENAME eq obs64.exe" | find /i "obs64.exe" >nul
 if not errorlevel 1 (
@@ -18,3 +22,4 @@ exit /b
 :failed
 echo Could not start Orbit and OBS. Check your installation.
 pause
+exit /b 1

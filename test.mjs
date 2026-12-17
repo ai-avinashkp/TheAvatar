@@ -1,12 +1,17 @@
 import {chromium} from 'playwright-core'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
+import assert from 'node:assert/strict'
+import {waitForOrbit} from './setup-obs.mjs'
 const server=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:'5186'}})
 let browser
 try{
   await once(server.stdout,'data')
+  await waitForOrbit('http://127.0.0.1:5186/obs.html')
+  await assert.rejects(waitForOrbit('http://127.0.0.1:5186/'),/different page/)
   browser=await chromium.launch({channel:'chrome'})
-  const page=await browser.newPage({viewport:{width:1120,height:760}})
+  const context=await browser.newContext({viewport:{width:1120,height:760}})
+  const page=await context.newPage()
   const errors=[]
   page.on('pageerror',e=>errors.push(e))
   page.on('console',m=>{if(m.type()==='error'&&!m.text().startsWith('INFO:'))console.log(m.text().slice(0,280))})
@@ -102,6 +107,15 @@ try{
     throw Error('OBS output overflow')
   await page.click('#output')
   await viewer.waitForFunction(()=>document.querySelector('canvas').getContext('2d').getImageData(640,360,1,1).data[3]===0,null,{timeout:5000})
+  // BroadcastChannel only coordinates studio tabs within the same browser profile.
+  const studio=await context.newPage()
+  await studio.goto('http://127.0.0.1:5186/?obs=1')
+  await viewer.waitForFunction(hasFrame,null,{timeout:6000})
+  if(await studio.evaluate(()=>!!document.querySelector('video').srcObject))throw Error('Launcher opened camera')
+  await page.click('#output')
+  await studio.waitForFunction(()=>document.querySelector('#outputStatus').hidden,null,{timeout:4000})
+  await page.click('#output')
+  await studio.close()
   await viewer.close()
   console.log('PASS clean OBS output and clear on stop')
   await page.uncheck('#emphasis')

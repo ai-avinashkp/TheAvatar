@@ -75,15 +75,34 @@ const ctx=output.getContext('2d',{alpha:false})
 const backdrop=ctx.createRadialGradient(640,260,0,640,260,750)
 backdrop.addColorStop(0,'#596c8a')
 backdrop.addColorStop(1,'#1a2333')
-let sending=false,encoding=false,nextFrame=0,lastViewer=0
+let sending=false,encoding=false,nextFrame=0,lastViewer=0,heartbeat
+const senders=new BroadcastChannel('orbit-obs')
+senders.onmessage=()=>{if(sending)setOutput(false)}
 function setOutput(on){
   sending=on
+  clearInterval(heartbeat)
+  if(on){
+    senders.postMessage('active')
+    // Chrome can suspend animation frames when another window covers the studio.
+    heartbeat=setInterval(()=>{
+      const now=performance.now()
+      if(now-previous>300&&!encoding){
+        renderer.render(scene,camera)
+        sendOutput(now)
+      }
+    },450)
+  }
   dirty=true
   $('output').textContent=on?'Stop OBS output':'Send avatar to OBS'
   $('outputStatus').hidden=!on
   $('outputStatus').textContent='Waiting for the Orbit Avatar scene in OBS…'
 }
 $('output').onclick=()=>setOutput(!sending)
+// The OBS launcher sends the robot preview while webcam access stays manual.
+if(new URLSearchParams(location.search).get('obs')==='1'){
+  history.replaceState(null,'',location.pathname)
+  setOutput(true)
+}
 function sendOutput(now){
   if(encoding||now<nextFrame)return
   nextFrame=now+30

@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Three webcam-controlled 3D avatars for personal, noncommercial streaming and video recording, with face and body tracking and OBS support.",
   "scripts": {
-    "test": "node motion.test.mjs && node test.mjs",
+    "test": "node motion.test.mjs && node setup-obs.test.mjs && node test.mjs",
     "start": "node server.mjs",
     "models": "node download.mjs"
   },

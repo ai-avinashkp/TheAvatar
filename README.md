@@ -70,9 +70,13 @@ Press **F** or double-click the preview to hide the controls. Press **Esc** to b
 
 On Windows, install [OBS Studio](https://obsproject.com/) in its default location and launch **Start Orbit OBS.cmd**. The launcher creates a separate **Orbit Avatar** scene collection and starts the virtual camera.
 
-1. In Orbit, select your physical webcam, click **Start camera**, then **Send avatar to OBS**.
+1. The OBS launcher sends the robot preview automatically. Select your physical webcam in Orbit and click **Start camera** to animate it. If you opened Orbit separately, click **Send avatar to OBS**.
 2. If OBS was already open, select **Scene Collection → Orbit Avatar** and click **Start Virtual Camera**. Check the program preview before going live.
 3. In Google Meet or another video app, select **OBS Virtual Camera** as the camera. Select your microphone separately.
+
+If the preview is black and the **Sources** list is empty, close OBS and run **Start Orbit OBS.cmd** again. The launcher backs up the empty collection and restores the **Orbit output** browser source. Leave this source in place. The physical webcam belongs in Orbit's video input.
+
+If **Orbit output** is hidden, click its eye icon in OBS. If you added other sources or selected another program scene, the launcher leaves your configuration alone. Open **Start Orbit.cmd**, enable **Send avatar to OBS**, then check the OBS program preview before starting the virtual camera. Only one studio window sends output at a time.
 
 ![Miso received by Chrome through OBS Virtual Camera without the studio controls](docs/images/obs-camera.png)
 
