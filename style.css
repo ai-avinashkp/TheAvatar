@@ -2,7 +2,7 @@
 input[type=range]{display:block;width:100%;accent-color:#84edc3}output{float:right;color:#84edc3}#note{min-height:3em;color:#acd9ce}#snap,#upload{border-color:#518474}
 #coach{position:absolute;bottom:76px;left:5%;width:90%;padding:14px 18px;border-radius:14px;background:#10151af2;text-align:center;font-size:17px;line-height:1.4}#coach progress{width:100%;height:7px;accent-color:#84edc3}body.clean #coach{display:none}
 
-label[hidden]{display:none}
+label[hidden],p[hidden]{display:none}
 .obs-output{margin:0;overflow:hidden;background:#172438}
 .obs-output canvas{display:block;width:100vw;height:100vh}
 #editor{margin:0 0 18px;border-bottom:1px solid #343741;padding-bottom:16px}

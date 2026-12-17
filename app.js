@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {robot,robotColors,loadVRM} from './rig.js'
-import {measure,average,drive,stabilize,speechRange,detailedRange,prompts,tissueMotion} from './motion.js'
+import {measure,average,drive,stabilize,speechRange,detailedRange,prompts,tissueMotion,refineMotion,flowBudget} from './motion.js'
 import {VRMUtils} from 'vrm'
 
 const $=id=>document.getElementById(id)
@@ -249,6 +249,14 @@ function receive(raw,now){
       }else note('Smile was too close to neutral. Try a wider smile.')
     }
   }
+  if(detailWorker&&!detailPaused){
+    const rawSample=f
+    if(!calibration&&detailResult?.time===f.time&&detailResult.motion&&detailResult.motion.from===detailPrevious?.time){
+      f=refineMotion(f,detailPrevious,detailResult.motion,neutral,speech)
+      if(f!==rawSample)matched++
+    }
+    detailPrevious=rawSample
+  }
   const previousGap=model.robot&&now-lastFace<85&&face?.neutral===neutral?face?.gap:undefined
   face=drive(f,neutral,smile,speech,Number($('boost').value)/100,previousGap)
   if(model.robot&&$('tissue').checked)tissueMotion(face)
@@ -358,6 +366,7 @@ async function devices(){
 }
 devices().catch(()=>{})
 function stop(reason){
+  endDetail()
   setOutput(false)
   session++
   photoId++
@@ -382,6 +391,56 @@ function stop(reason){
     $('note').textContent=reason
   }
 }
+let detailWorker,detailPrevious,detailResult,detailBusy=false,detailPaused=false
+let matched=0,detailMs=0,detailCount=0
+function endDetail(){
+  detailWorker?.terminate()
+  detailWorker=detailResult=detailPrevious=null
+  detailBusy=false
+  detailPaused=false
+  matched=detailMs=detailCount=0
+  $('flowStats').hidden=true
+}
+function fallbackDetail(){
+  endDetail()
+  $('tracking').value='standard'
+  note('Enhanced tracking unavailable. Standard tracking is active.')
+}
+function configureDetail(){
+  endDetail()
+  count=cost=0
+  since=performance.now()
+  if($('tracking').value!=='enhanced')return
+  $('flowStats').hidden=false
+  $('flowStats').textContent='Parallel lip and eyelid tracking · camera only'
+  if(!trackers.has('face'))return
+  try{
+    if(!window.VideoFrame||!window.OffscreenCanvas)return fallbackDetail()
+    const worker=detailWorker=new Worker('./worker.js',{type:'module'})
+    worker.onerror=()=>{if(detailWorker===worker)fallbackDetail()}
+    worker.onmessage=({data})=>{
+      if(detailWorker!==worker)return
+      if(data.error)return fallbackDetail()
+      detailBusy=false
+      detailResult=data
+      detailMs+=data.cost
+      detailCount++
+    }
+  }catch{fallbackDetail()}
+}
+$('tracking').onchange=configureDetail
+function sampleDetailFrame(time){
+  if(detailBusy||!detailPrevious||time-detailPrevious.time>85)return
+  let frame
+  try{
+    frame=new VideoFrame(video,{timestamp:Math.round(time*1000)})
+    detailBusy=true
+    detailWorker.postMessage({kind:'flow',frame,time,points:detailPrevious.points},[frame])
+  }catch{
+    frame?.close()
+    fallbackDetail()
+  }
+}
 function sendFrame(kind,t,now){
   t.busy=true
   t.last=now
@@ -389,6 +448,7 @@ function sendFrame(kind,t,now){
     if(trackers.get(kind)!==t){frame.close();return}
     t.worker.postMessage({frame,time:now},[frame])
   }).catch(e=>{if(trackers.get(kind)===t)stop(e.message)})
+  if(kind==='face'&&detailWorker&&!detailPaused)sampleDetailFrame(now)
 }
 function capture(now){
   callback=video.requestVideoFrameCallback(capture)
@@ -428,7 +488,9 @@ function track(gpu,kind){
     // Sample only the newest live frame. Never queue bitmaps behind inference.
     const pending=t.pending
     t.pending=null
-    if(pending!=null&&pending>t.last&&now-pending<35)sendFrame(kind,t,pending)
+    const fresh=pending!=null&&pending>t.last&&now-pending<35
+    const deferCapture=detailWorker&&!detailPaused
+    if(fresh&&!deferCapture)sendFrame(kind,t,pending)
     if(data.ready&&kind==='face'){
       since=now
       count=cost=0
@@ -439,11 +501,21 @@ function track(gpu,kind){
       cost+=now-data.time
       count++
       if(now-since>=1000){
+        if(detailWorker){
+          detailPaused=flowBudget(detailPaused,cost/count)
+          if(detailPaused)detailPrevious=detailResult=null
+          $('flowStats').textContent=detailPaused?'Using Standard while face tracking is slow. Enhanced will resume automatically.':detailCount?
+            'Parallel processing '+(detailMs/detailCount).toFixed(2)+' ms · '+matched+'/'+count+' matched frames':
+            'Enhanced · waiting for a clear face'
+          matched=detailMs=detailCount=0
+        }
         $('stats').textContent=Math.round(1000*count/(now-since))+' fps · '+Math.round(cost/count)+' ms to face result'
         count=cost=0
         since=now
       }
     }
+    // Under load the pending frame needs the landmarks that just arrived.
+    if(fresh&&deferCapture)sendFrame(kind,t,pending)
     if(data.pose){pose=data.pose;screen=data.screen;lastBody=now}
 
   }
@@ -490,6 +562,7 @@ async function start(){
     if(id===session){
       restoreFit()
       track($('gpu').value==='1','face')
+      configureDetail()
       syncPose()
       callback=video.requestVideoFrameCallback(capture)
     }

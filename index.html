@@ -20,6 +20,8 @@
 <h2>Motion capture</h2>
 <label>Video input<select id="source"><option value="">Default camera</option></select></label>
 <button id="start">Start camera</button>
+<label>Face tracking<select id="tracking"><option value="standard">Standard</option><option value="enhanced">Enhanced · experimental</option></select></label>
+<p id="flowStats" role="status" hidden></p>
 <button id="output">Send avatar to OBS</button>
 <p id="outputStatus" role="status" hidden></p>
 <div class="row"><label>Tracking<select id="rate"><option value="15">Balanced</option><option value="10">Eco</option><option value="30">Full rate</option><option value="0">Face only</option></select></label>

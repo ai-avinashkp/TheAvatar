@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
 import {Matrix4} from 'three'
-import {drive,follow,stabilize,speechRange,detailedRange,smallMotionGain} from './motion.js'
+import {drive,follow,stabilize,speechRange,detailedRange,smallMotionGain,refineMotion,flowBudget} from './motion.js'
+assert.equal(flowBudget(false,60),true)
+assert.equal(flowBudget(true,48),true)
+assert.equal(flowBudget(false,48),false)
+assert.equal(flowBudget(true,36),false)
 let previous=0
 for(let i=0;i<=1000;i++){
   const x=i/1000,output=x*smallMotionGain(x)
@@ -12,6 +16,19 @@ assert.ok(smallMotionGain(.1)>2)
 assert.ok(smallMotionGain(.035)>3.8)
 console.log('PASS small motion curve, unchanged rest and large openings')
 const rest={width:.5,gap:.01,w:{mouthSmileLeft:.1,mouthSmileRight:.08,jawOpen:.03}}
+const prior={...rest,time:10,w:{eyeBlinkRight:.16}}
+const current={...rest,gap:.015,width:.496,time:43,w:{eyeBlinkRight:.28}}
+const flow={from:10,gap:.018,width:-.014,right:-.015,left:null}
+const better=refineMotion(current,prior,flow,rest)
+assert.ok(better.gap>current.gap&&better.width<current.width&&better.w.eyeBlinkRight>.28)
+assert.equal(refineMotion(current,prior,{...flow,from:1},rest),current)
+assert.equal(refineMotion({...current,time:110},prior,flow,rest).gap,current.gap)
+assert.equal(refineMotion({...current,gap:.01},prior,flow,rest).gap,.01)
+assert.equal(refineMotion({...current,gap:.25},prior,flow,rest).gap,.25)
+assert.equal(refineMotion(current,prior,{...flow,gap:-.02},rest).gap,current.gap)
+assert.equal(refineMotion(current,{...current,time:10},flow,rest).gap,current.gap)
+assert.equal(current.w.eyeBlinkRight,.28)
+console.log('PASS enhanced motion, stale and conflicting signals, rest and large openings')
 const smile={width:.68,gap:.035,w:{mouthSmileLeft:.7,mouthSmileRight:.6,jawOpen:.1}}
 const wide=drive(smile,rest,smile).w
 assert.equal(wide.mouthSmileLeft,1)

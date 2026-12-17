@@ -109,6 +109,38 @@ function facialSignals(f,neutral,w){
   w.mouthLeft=Math.max(0,shift)
   w.mouthRight=Math.max(0,-shift)
 }
+// Use one matched pair only. Never integrate optical flow or feed it into calibration.
+export function refineMotion(f,prior,flow,neutral,speech){
+  if(!flow||!prior||flow.from!==prior.time||f.time-prior.time>85)return f
+  const limit=(x,r)=>Math.max(-r,Math.min(r,x))
+  const closed=speech?.closed??((neutral?.gap??.006)+.002)
+  const range=speech?.opening??.26
+  const next={...f,w:{...f.w}}
+  function correction(signal,measured,bound){
+    if(!Number.isFinite(signal)||Math.abs(signal)<.003||signal*measured<=0)return 0
+    // Boost only the part of matching motion not yet seen by the landmarks.
+    const extra=Math.max(0,Math.abs(signal)-Math.abs(measured))
+    return Math.sign(signal)*Math.min(bound,.52*extra,Math.abs(measured)*1.5)
+  }
+  const open=f.gap-closed
+  if(open>0&&open<range*.55){
+    const fade=unit((.55-open/range)/.25)
+    next.gap=Math.max(closed,f.gap+fade*correction(flow.gap,f.gap-prior.gap,.007))
+  }
+  next.width+=correction(flow.width,f.width-prior.width,.007)
+  for(const [side,signal] of [['Left',flow.left],['Right',flow.right]]){
+    const key='eyeBlink'+side,score=f.w[key]||0
+    if(Number.isFinite(signal)&&score>.08&&score<.95&&Math.abs(signal)>.004){
+      const step=score-(prior.w[key]||0)
+      if(step*signal<0)next.w[key]=unit(score+limit(-signal*6,Math.min(.14,Math.abs(step))))
+    }
+  }
+  return next
+}
+// Different thresholds for pause and recovery prevent repeated toggles.
+export function flowBudget(paused,averageMs){
+  return paused?averageMs>40:averageMs>55
+}
 export function drive(f,neutral,smile,speech,boost=0,previousGap){
   const w={...f.w}
   const width=neutral?.width||.49

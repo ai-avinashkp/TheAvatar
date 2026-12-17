@@ -47,11 +47,50 @@ try{
         window.draw=()=>ctx.drawImage(img,(640-img.width*scale)/2,0,img.width*scale,img.height*scale)
       }
       await window.photo('portrait')
-      setInterval(()=>{ctx.clearRect(0,0,640,480);window.draw()},33)
+      clearInterval(window.fakeCamera)
+      window.fakeCamera=setInterval(()=>{ctx.clearRect(0,0,640,480);window.draw()},33)
       return c.captureStream(30)
     }
   })
   await page.goto('http://127.0.0.1:5186')
+  await page.evaluate(async()=>{
+    const worker=new Worker('./worker.js',{type:'module'})
+    const c=document.createElement('canvas')
+    c.width=c.height=240
+    const ctx=c.getContext('2d')
+    const anchors=[[33,50,65],[263,190,65],[159,77,59],[145,77,73],[386,163,59],[374,163,73],
+      [0,120,136],[17,120,162],[37,100,136],[84,100,162],[267,140,136],[314,140,162],[61,78,148],[291,162,148]]
+    const points=new Float32Array(478*3)
+    function sample(time,shift,delta,brightness){
+      ctx.fillStyle='#111'
+      ctx.fillRect(0,0,240,240)
+      for(const [id,x,y] of anchors){
+        points[3*id]=x/240
+        points[3*id+1]=y/240
+        const dy=y===162?delta:y===59?delta:0
+        for(let j=-6;j<=6;j++)for(let i=-6;i<=6;i++){
+          const v=brightness+Math.round(80+53*Math.sin(347*i+13*j*j+id))
+          ctx.fillStyle='rgb('+v+','+v+','+v+')'
+          ctx.fillRect(x+i+shift,y+j+dy,1,1)
+        }
+      }
+      const frame=new VideoFrame(c,{timestamp:time*1000})
+      return new Promise((resolve,reject)=>{
+        worker.onerror=reject
+        worker.onmessage=({data})=>data.error?reject(Error(data.error)):resolve(data.motion)
+        worker.postMessage({frame,time,kind:'flow',points},[frame])
+      })
+    }
+    await sample(10,0,0,0)
+    const move=await sample(43,1,2,24)
+    if(!Number.isFinite(move?.gap)||!Number.isFinite(move.left)||Math.abs(move.gap*140-2)>.25||Math.abs(move.left*140+2)>.25||move.width!==0)
+      throw Error('Flow motion mismatch '+JSON.stringify(move))
+    const still=await sample(76,1,2,6)
+    if(still.gap!==0||still.left!==0)throw Error('Brightness triggered false motion')
+    if(await sample(210,1,2,0))throw Error('Stale image accepted')
+    worker.terminate()
+  })
+  console.log('PASS sparse flow with 2 px motion, translation, brightness and stale frames')
   await page.waitForTimeout(750)
   await page.screenshot({path:'preview.png'})
   const viewer=await browser.newPage({viewport:{width:1280,height:720}})
@@ -260,6 +299,21 @@ try{
     await page.waitForTimeout(1050)
     console.log(await page.locator('#stats').innerText(),await page.inputValue('#gpu'))
   }
+  await page.selectOption('#tracking','enhanced')
+  await wait(()=>/matched frames|Using Standard/.test(document.querySelector('#flowStats').textContent))
+  let totalMatched=0,paused=0
+  for(let i=0;i<3;i++){
+    await page.waitForTimeout(1050)
+    const stats=await page.innerText('#flowStats')
+    if(stats.includes('Using Standard'))paused++
+    totalMatched+=Number(stats.match(/(\d+)\//)?.[1]||0)
+    console.log('Enhanced',await page.innerText('#stats'),stats)
+  }
+  if(!totalMatched&&!paused)throw Error('No synchronized frames')
+  if(await page.inputValue('#tracking')!=='enhanced')throw Error('Enhanced worker failed')
+  await page.selectOption('#tracking','standard')
+  if(await page.isVisible('#flowStats'))throw Error('Parallel stats still visible')
+  if(await page.isDisabled('#smile'))throw Error('Switch reset calibration')
   await page.click('#editor summary')
   await page.check('#bodyMode')
   await page.click('#miso')

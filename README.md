@@ -45,6 +45,19 @@ Open [Orbit Studio](http://127.0.0.1:5173/) and select your physical webcam. Cli
 
 If small movements are hard to see, enable **Emphasize small movements** or increase **Quiet speech boost**. **Opening** scales the full range. If the mouth moves at rest, repeat **Set neutral** and recalibrate.
 
+## Compare face tracking modes
+
+Use **Face tracking** below **Start camera** to switch while the camera is running. Both modes use the same neutral pose and speech calibration.
+
+| Mode | How it works |
+| --- | --- |
+| **Standard** (default) | Uses the original MediaPipe landmarks and expression scores. |
+| **Enhanced** (experimental) | Also compares small image patches around the lips and eyelids in a separate worker. It normalizes brightness and contrast and uses relative movement to reduce the effect of head translation. |
+
+Enhanced mode uses a correction only when the local movement agrees with the tracker and arrives in time. Late or ambiguous measurements are skipped. If the average face result time exceeds 55 ms, Enhanced temporarily uses Standard processing. It resumes at 40 ms or below. Calibration always uses the original measurements. Switching back to Standard stops the extra worker.
+
+For a comparison, keep the same lighting and calibration, pause with relaxed lips, then repeat “pa, ba, you, go” softly in each mode. Watch for unwanted motion at rest and missed closures. Compare the face result time and fps in the preview. The separate **Parallel processing** readout measures worker time and how many frames matched in time. It does not measure accuracy or extra end-to-end delay.
+
 ## Full-body tracking
 
 Open **Customize avatar** and enable **Full body with tracking**. Choose **Upper body** for seated calls or **Full body** when the camera can see your feet. If speech starts to lag, try **Eco** or return to head-only mode.
